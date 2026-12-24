@@ -19,7 +19,7 @@ button,a{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}butt
 .r button{width:54px;height:54px;display:grid;place-items:center;align-content:center;font:800 11px/1 Nunito,sans-serif;text-shadow:0 1px 3px #000;filter:drop-shadow(0 1px 3px #0009)}
 .r svg{width:31px;height:31px;fill:#fff}.r .liked svg{fill:#ff3b5c;animation:p .3s}@keyframes p{50%{transform:scale(1.35)}}
 .b{position:absolute;inset:auto 0 0;height:26px;bottom:env(safe-area-inset-bottom);display:flex;align-items:end;cursor:pointer;touch-action:none}
-.b i{display:block;height:3px;width:100%;background:#fff4;transition:height .15s}.b i b{display:block;height:100%;width:0;background:var(--y)}.b:is(:hover,.d) i{height:8px}
+.b i{display:block;height:3px;width:100%;background:#fff4;transition:height .15s}.b i b{display:block;height:100%;transform:scaleX(0);transform-origin:0 0;will-change:transform;background:var(--y)}.b:is(:hover,.d) i{height:8px}
 .big{position:absolute;left:50%;top:calc(var(--w)*16/9*.5);transform:translate(-50%,-50%);width:84px;height:84px;fill:#fffc;pointer-events:none;opacity:0;transition:opacity .15s}.paused .big{opacity:1}
 .h{position:absolute;width:110px;height:110px;margin:-55px;fill:#ff3b5c;pointer-events:none;animation:h .8s forwards}@keyframes h{0%{transform:scale(0) rotate(-14deg)}25%{transform:scale(1.2) rotate(-14deg)}70%{opacity:1}to{opacity:0;transform:scale(1.4) translateY(-70px) rotate(-14deg)}}
 #top{position:fixed;inset:0 0 auto;z-index:3;display:flex;justify-content:center;gap:22px;padding:calc(6px + env(safe-area-inset-top)) 0 0;pointer-events:none}
@@ -53,9 +53,12 @@ const S=[...feed.children],still=matchMedia('(prefers-reduced-motion:reduce)').m
 // three players take turns: the one on screen, the next one (loaded ahead) and the one before. Phones only let players that were touched once make sound, so they are never replaced.
 const V=[0,1,2].map(()=>{const v=document.createElement('video');v.playsInline=true;v.preload='none';v.n=-9;v.setAttribute('aria-hidden','true');v.disableRemotePlayback=true;
  v.addEventListener('playing',()=>{v.classList.add('on');S[v.n]?.classList.remove('paused')});v.addEventListener('ended',()=>{if(v.n!==cur)return;if($('auto').checked&&cur+1<E.length)go(cur+1);else{v.currentTime=0;play(v)}});
- v.addEventListener('timeupdate',()=>{if(v.n!==cur||!v.duration)return;bar(v.currentTime/v.duration);ahead(v)});v.addEventListener('progress',()=>v.n===cur&&ahead(v));
+ v.addEventListener('timeupdate',()=>{if(v.n!==cur||!v.duration)return;S[cur].querySelector('.b').setAttribute('aria-valuenow',Math.round(v.currentTime/v.duration*100));ahead(v)});v.addEventListener('progress',()=>v.n===cur&&ahead(v));
  v.addEventListener('error',()=>{if(v.n===cur&&v.getAttribute('src'))toast('This video could not load. Swipe on, or try again later.')});return v});
-const bar=q=>{const b=S[cur].querySelector('.b');b.querySelector('b').style.width=q*100+'%';b.setAttribute('aria-valuenow',Math.round(q*100))};
+const bar=q=>{S[cur].querySelector('.b b').style.transform=`scaleX(${q})`};
+// the bar is drawn on every screen frame. Some browsers report the video time in coarse steps, so between reports it runs on the clock
+let ct=0,at0=0,shown=0;const tick=n=>{const v=V.find(v=>v.n===cur);if(v&&v.duration){const c=v.currentTime,run=!v.paused&&!v.seeking&&v.readyState>2;if(c!==ct||!run){ct=c;at0=n}
+ let p=c+(run?Math.min(.3,(n-at0)/1000*v.playbackRate):0);if(run&&p<shown&&shown-p<.3)p=shown;shown=p;bar(Math.min(1,p/v.duration))}requestAnimationFrame(tick)};requestAnimationFrame(tick);
 const toast=m=>{$('t').textContent=m;$('t').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('t').classList.remove('on'),2200)};
 const put=(n,load)=>{let v=V.find(v=>v.n===n);if(!v){v=V.filter(v=>v.n!==cur).sort((a,b)=>Math.abs(b.n-cur)-Math.abs(a.n-cur)||a.n-b.n)[0];v.pause();v.classList.remove('on');v.n=n;v.preload=load;v.src=E[n].k+'.mp4';S[n].querySelector('.v').append(v)}else if(load==='auto')v.preload='auto';return v};
 const now=()=>V.find(v=>v.n===cur);
